@@ -293,7 +293,7 @@ function checks(){
 }
 function renderSpray(){
  if(!F)newForm();
- $("#v-spray").innerHTML=`<h2>One-tap presets</h2><div class="grid2">${Object.entries(STEPS).map(([k,s])=>`<button data-act="preset" data-k="${k}">${s.t.replace(" · ","<br>")}</button>`).join("")}</div>
+ $("#v-spray").innerHTML=`<h2>One-tap presets</h2><div class="grid2">${Object.entries(STEPS).map(([k,s])=>`<button data-act="preset" data-k="${k}">${s.t.replace(" · ","<br>")}</button>`).join("")}<button data-act="preset" data-k="ace" style="grid-column:1/-1">Grub control · Acelepryn</button></div>
  <div class="card" style="margin-top:10px"><h3>Tank mixer</h3>${Object.keys(P).map(p=>`<label class="chk"><input type="checkbox" data-f="item" value="${p}" ${F.items.includes(p)?"checked":""}>${P[p].full}</label>`).join("")}</div>
  <div class="card"><h3>Zones and date</h3>${ZK.map(z=>`<label class="chk"><input type="checkbox" data-f="zone" value="${z}" ${F.zones[z]?"checked":""}>${esc(S.zones[z].name)} (${S.zones[z].area} m², ${water(S.zones[z].area)} L)</label>`).join("")}
  <label for="fd">Date sprayed (DD/MM/YYYY)</label><input id="fd" data-f="date" inputmode="numeric" value="${esc(F.date)}">
