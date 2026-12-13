@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1d4d2b">
+<title>Lawn Log</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f2f4ee;--card:#fff;--ink:#17201a;--mut:#56645a;--line:#d8ded3;--g:#1d6b37;--gd:#1d4d2b;--amber:#8a5300;--amberbg:#fff1d6;--red:#a3201a;--redbg:#fde5e3;--okbg:#e3f2e6}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1511;--card:#19221c;--ink:#e8efe9;--mut:#9fb0a4;--line:#2d3b31;--g:#4cae69;--gd:#143820;--amber:#ffc765;--amberbg:#3a2a0b;--red:#ff9d95;--redbg:#3d1614;--okbg:#17321f}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+header{background:var(--gd);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:1.25rem}header div{font-size:.85rem;opacity:.85}
+main{padding:10px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+h2{font-size:1.05rem;margin:14px 4px 8px}h3{font-size:1rem;margin:0 0 4px}
+.mut{color:var(--mut);font-size:.88rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between;align-items:flex-start;flex-wrap:nowrap}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--g);background:transparent;color:var(--g);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--g);color:#fff}
+@media(prefers-color-scheme:dark){button.pri{color:#08210f}}
+button.wide{width:100%;margin-top:8px}
+button.alt{display:block;width:100%;border:0;font-weight:400;font-size:.85rem;text-decoration:underline;min-height:36px;padding:4px}
+button.danger{border-color:var(--red);color:var(--red)}
+input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--g);flex:none}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+label.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:1rem;min-height:40px;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pill{font-size:.8rem;font-weight:700;border-radius:99px;padding:4px 10px;white-space:nowrap;background:var(--okbg);color:var(--g)}
+.pill.soon{background:var(--amberbg);color:var(--amber)}.pill.over{background:var(--redbg);color:var(--red)}
+.warn,.stop,.info{border-radius:10px;padding:10px 12px;margin-top:8px;font-size:.92rem}
+.warn{background:var(--amberbg);color:var(--amber)}.stop{background:var(--redbg);color:var(--red)}.info{background:var(--okbg)}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:.92rem}td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}
+td input{padding:6px;min-height:40px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;color:var(--mut);min-height:58px;padding:6px;font-size:.85rem}
+nav button.on{color:var(--g);box-shadow:inset 0 3px 0 var(--g)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(94vw,560px);max-height:88vh;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+</style>
+</head>
+<body>
+<header><h1>Lawn Log</h1><div id="sub"></div></header>
+<main>
+<div id="banner"></div>
+<section id="v-home"></section>
+<section id="v-spray" hidden></section>
+<section id="v-shed" hidden></section>
+<section id="v-log" hidden></section>
+<section id="v-set" hidden></section>
+<noscript><div class="stop">JavaScript is off. Open this file in Chrome, not a file previewer.</div></noscript>
+</main>
+<nav>
+<button data-tab="home" class="on">Due</button><button data-tab="spray">Spray</button><button data-tab="shed">Shed</button><button data-tab="log">Log</button><button data-tab="set">Setup</button>
+</nav>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+const KEY="lawnLog.v1";
+const P={
+ wet:{n:"WET",full:"Lawnhub WET",rate:500,gap:42,mow:1,type:"waterin",rule:"Water in with 10 mm+. No mowing for 24 h.",every:"Every 6 weeks"},
+ rns:{n:"Roots N Shoots",full:"Lawnhub Roots N Shoots",rate:80,gap:42,mow:1,type:"flex",rule:"Tank-mixes with WET. Water in with 10 mm+. No mowing for 24 h.",every:"Every 6 weeks"},
+ nsfw:{n:"NSFW",full:"Lawnhub NSFW (herbicide)",rate:50,gap:42,mow:4,type:"foliar",rule:"Foliar only. Dry 4 h (no rain). No mowing 3-4 days before or 4 days after. Keep pets and kids off until dry. Wind 3-20 km/h. Label: test a small Buffalo patch first; do not compost clippings.",every:"Day 10 / as needed, 6-week minimum gap"},
+ three:{n:"Threeway",full:"Lawnhub Threeway (15:4:8)",rate:150,gap:42,mow:1,type:"foliar",rule:"Foliar, on the leaf, in the cool of the day. No mowing for 24 h.",every:"Day 24, then every 6 weeks"},
+ money:{n:"Money Shot",full:"Lawnhub Money Shot",rate:300,gap:0,mow:1,type:"foliar",rule:"Foliar only. No mowing for 24 h. NOT above 30 °C. Permanently stains concrete and pavers: shield them and rinse overspray at once.",every:"Anytime booster"},
+ ace:{n:"Acelepryn",full:"Acelepryn Liquid (200 g/L)",rate:15,gap:182,mow:1,type:"waterin",rule:"Water in straight away with 5-10 mm (label: about 6 mm). Don't apply to saturated soil. No mowing for 24 h.",every:"Every 6 months"}
+};
+const ACE_MAX=15, ACE_YEAR=28;
+const STEPS={
+ s1:{t:"Step 1 · Soil soak",items:["wet","rns"],day:"Day 1"},
+ s2:{t:"Step 2 · Weed control",items:["nsfw"],day:"Day 10"},
+ s3:{t:"Step 3 · Leaf feed",items:["three"],day:"Day 24"},
+ s4:{t:"Step 4 · Fast colour",items:["money"],day:"Anytime"}
+};
+const ZK=["front","back"];
+
+/* ---------- dates (whole days, DD/MM/YYYY) ---------- */
+const pad=n=>String(n).padStart(2,"0");
+const toDay=(y,m,d)=>Math.round(Date.UTC(y,m-1,d)/864e5);
+const isoDay=s=>{const [y,m,d]=s.split("-").map(Number);return toDay(y,m,d)};
+const dayIso=n=>new Date(n*864e5).toISOString().slice(0,10);
+const today=()=>{const d=new Date();return toDay(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const fmt=n=>{const [y,m,d]=dayIso(n).split("-");return `${d}/${m}/${y}`};
+function parseDate(s){const m=/^\s*(\d{1,2})[\/.\- ](\d{1,2})[\/.\- ](\d{4})\s*$/.exec(s)||/^\s*(\d{2})(\d{2})(\d{4})\s*$/.exec(s);if(!m)return null;
+ const d=+m[1],mo=+m[2],y=+m[3],n=toDay(y,mo,d);return y>2000&&y<2100&&fmt(n)===`${pad(d)}/${pad(mo)}/${y}`?n:null}
+
+/* ---------- state ---------- */
+function seed(){
+ const products={};for(const k in P)products[k]={rate:P[k].rate,size:null,left:null};
+ return {app:"lawn-log",version:1,
+  zones:{front:{name:"Front Lawn",area:100,grass:""},back:{name:"Back Lawn",area:100,grass:""}},
+  carrier:5,dial:"~1.5",products,skips:[],lastBackup:null,log:[]};
+}
+const num=(v,d,min=0,max=1e6)=>{v=Number(v);return Number.isFinite(v)&&v>=min&&v<=max?v:d};
+function clean(o){
+ if(!o||o.app!=="lawn-log"||!Array.isArray(o.log)||!o.zones||!o.products)throw new Error("This is not a Lawn Log backup.");
+ const s=seed();
+ for(const z of ZK){const a=o.zones[z]||{};s.zones[z]={name:String(a.name||s.zones[z].name).slice(0,40),area:num(a.area,s.zones[z].area,1,10000),grass:String(a.grass||"").slice(0,60)}}
+ s.carrier=num(o.carrier,5,.5,50);s.dial=String(o.dial??"~1.5").slice(0,10);
+ for(const k in P){const a=o.products[k]||{};s.products[k]={rate:num(a.rate,P[k].rate,.1,k==="ace"?ACE_MAX:5000),size:a.size==null?null:num(a.size,null,1),left:a.left==null?null:num(a.left,null,0)}}
+ s.skips=Array.isArray(o.skips)?o.skips.filter(x=>/^\d{4}-\d\d-\d\d$/.test(x)):[];
+ s.lastBackup=typeof o.lastBackup==="string"?o.lastBackup.slice(0,10):null;
+ s.log=o.log.map((e,i)=>{if(!/^\d{4}-\d\d-\d\d$/.test(e.date))throw new Error("Backup has a bad date.");
+  const zones={};for(const z of ZK)if(e.zones&&e.zones[z]!=null)zones[z]=num(e.zones[z],0,0,10000);
+  const items=(e.items||[]).filter(x=>Object.hasOwn(P,x.p)).map(x=>({p:x.p,rate:num(x.rate,P[x.p].rate),ml:num(x.ml,0)}));
+  const deducted={};for(const k in P)if(e.deducted&&e.deducted[k]!=null)deducted[k]=num(e.deducted[k],0);
+  return {id:String(e.id||"e"+i).replace(/[^\w-]/g,""),date:e.date,zones,items,deducted,note:String(e.note||"").slice(0,200)}});
+ return s;
+}
+let storageOK=true,loadError="",S;
+try{localStorage.setItem(KEY+".t","1");if(localStorage.getItem(KEY+".t")!=="1")throw 0;localStorage.removeItem(KEY+".t")}catch(e){storageOK=false}
+try{const raw=storageOK&&localStorage.getItem(KEY);S=raw?clean(JSON.parse(raw)):seed()}
+catch(e){loadError="Saved data could not be read. It has been left untouched; restore a backup in Setup.";S=seed()}
+function save(){if(!storageOK)return;try{localStorage.setItem(KEY,JSON.stringify(S));loadError=""}catch(e){storageOK=false}}
+if(!loadError)save();
+
+/* ---------- calculations ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const r1=n=>Math.round(n*10)/10;
+const vol=ml=>r1(ml)+" mL";
+const water=a=>r1(a*S.carrier/100);
+const totalArea=()=>ZK.reduce((t,z)=>t+S.zones[z].area,0);
+const has=(e,p)=>e.items.some(i=>i.p===p);
+function lastDay(p,z){let b=null;for(const e of S.log)if(has(e,p)&&e.zones[z]!=null){const d=isoDay(e.date);if(b===null||d>b)b=d}return b}
+function firstAnchor(z){let b=null;for(const e of S.log)if(has(e,"wet")&&e.zones[z]!=null){const d=isoDay(e.date);if(b===null||d<b)b=d}return b}
+/* next due day for one zone */
+function dueZone(step,z){
+ const a=lastDay("wet",z),f=firstAnchor(z);
+ if(step==="s1")return a===null?null:a+42;
+ if(step==="s2"){const n=lastDay("nsfw",z);
+  if(f===null)return n===null?null:n+42;
+  let d=n===null?f+10:Math.max(n+42,a+10);
+  while(S.skips.includes(dayIso(d)))d+=42;return d}
+ if(step==="s3"){const t=lastDay("three",z);return t!==null?t+42:(f===null?null:f+24)}
+ if(step==="ace"){const x=lastDay("ace",z);return x===null?null:x+182}
+ return null;
+}
+function due(step){
+ const l=ZK.map(z=>({z,d:dueZone(step,z)})).filter(x=>x.d!==null);
+ if(!l.length)return null;
+ const d=Math.min(...l.map(x=>x.d));
+ return {day:d,zones:l.filter(x=>x.d===d).map(x=>x.z),all:l};
+}
+function dosesText(items,zones){
+ return zones.map(z=>{const a=S.zones[z].area;return `${S.zones[z].name} (${a} m²): ${items.map(p=>`${P[p].n} ${vol(S.products[p].rate*a/100)}`).join(" + ")} in ${water(a)} L water`}).join("\n");
+}
+function doseTable(items){
+ return `<table><tr><th>Zone</th>${items.map(p=>`<th>${P[p].n}</th>`).join("")}<th>Water</th></tr>${ZK.map(z=>{const a=S.zones[z].area;return `<tr><td>${esc(S.zones[z].name)}</td>${items.map(p=>`<td>${vol(S.products[p].rate*a/100)}</td>`).join("")}<td>${water(a)} L</td></tr>`}).join("")}</table>`;
+}
+
+/* ---------- files: download with copy fallback ---------- */
+function download(name,text,type){
+ const u=URL.createObjectURL(new Blob([text],{type}));
+ const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
+function modal(html){const d=$("#dlg");d.innerHTML=html+`<button class="wide" data-act="close">Close</button>`;if(!d.open)d.showModal()}
+
+/* ---------- calendar (.ics) ---------- */
+const icsEsc=s=>s.replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+function fold(line){const enc=new TextEncoder();let out="",cur="",n=0;for(const ch of line){const b=enc.encode(ch).length;if(n+b>73){out+=cur+"\r\n ";cur="";n=1}cur+=ch;n+=b}return out+cur}
+function eventText(key,dayNo,items,zones){
+ return `Due ${fmt(dayNo)}\n${dosesText(items,zones)}\nSprayer dial ${S.dial} (${S.carrier} L per 100 m²)\n\n`+items.map(p=>`${P[p].n}: ${P[p].rule}`).join("\n")+(key==="s2"?"\nOptional: only spray if weeds are present.":"");
+}
+function makeICS(key,dayNo,title,items,zones){
+ const ymd=dayIso(dayNo).replace(/-/g,"");
+ const stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,"");
+ const desc=eventText(key,dayNo,items,zones);
+ /* floating time: 6:00 AM wherever the phone is */
+ return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Lawn Log//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+  `UID:lawn-${key}-${ymd}@lawn-log`,`DTSTAMP:${stamp}`,`DTSTART:${ymd}T060000`,`DTEND:${ymd}T063000`,
+  `SUMMARY:${icsEsc("Lawn: "+title)}`,`DESCRIPTION:${icsEsc(desc)}`,
+  "BEGIN:VALARM","ACTION:DISPLAY",`DESCRIPTION:${icsEsc("Lawn: "+title)}`,"TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR",""].map(fold).join("\r\n");
+}
+function job(key,dayNo){
+ const items=key==="ace"?["ace"]:STEPS[key].items;
+ let zones=ZK;const d=due(key);if(d&&d.day===dayNo)zones=d.zones;
+ const title=key==="ace"?"Acelepryn grub treatment":STEPS[key].t+" ("+items.map(p=>P[p].n).join(" + ")+")";
+ if(dayNo<today())dayNo=today()+1; /* overdue: remind tomorrow */
+ return {items,zones,title,dayNo};
+}
+function addCal(key,day){
+ const j=job(key,day);
+ download(`lawn ${key} ${fmt(j.dayNo).replace(/\//g,"-")}.ics`,makeICS(key,j.dayNo,j.title,j.items,j.zones),"text/calendar;charset=utf-8");
+}
+/* opens Google Calendar with the event filled in; 6:00-6:30 AM local time */
+function googleCal(key,day){
+ const j=job(key,day),ymd=dayIso(j.dayNo).replace(/-/g,"");
+ const q=new URLSearchParams({action:"TEMPLATE",text:"Lawn: "+j.title,dates:`${ymd}T060000/${ymd}T063000`,details:eventText(key,j.dayNo,j.items,j.zones)});
+ const a=document.createElement("a");a.href="https://calendar.google.com/calendar/render?"+q;a.target="_blank";a.rel="noopener noreferrer";
+ document.body.appendChild(a);a.click();a.remove();
+}
+const calBtn=(k,d,label)=>`<button class="wide" data-act="gcal" data-k="${k}" data-d="${d}">${label||"Add to Google Calendar"}</button><button class="alt" data-act="cal" data-k="${k}" data-d="${d}">Or download .ics file</button>`;
+const calNote=`<p class="mut">Google Calendar opens with the details filled in (needs internet): tap Save. It uses your default notification, so check that one is set.</p>`;
+
+/* ---------- Due screen ---------- */
+function pill(d){const n=d-today();return n<0?`<span class="pill over">${-n} day${n===-1?"":"s"} overdue</span>`:n===0?`<span class="pill soon">Due today</span>`:`<span class="pill${n<=4?" soon":""}">in ${n} day${n===1?"":"s"}</span>`}
+function mowInfo(){
+ const out=[],t=today();
+ for(const z of ZK){let until=null,why="";for(const e of S.log){if(e.zones[z]==null)continue;const d=isoDay(e.date);if(d>t)continue;for(const i of e.items){const u=d+P[i.p].mow;if(u>=t&&(until===null||u>until)){until=u;why=P[i.p].n}}}
+  if(until!==null)out.push(`<div class="stop"><b>${esc(S.zones[z].name)}: no mowing until after ${fmt(until)}</b> (${why}).</div>`)}
+ const s2=due("s2");
+ if(s2&&s2.day-t>=0&&s2.day-t<=4)out.push(`<div class="warn"><b>Planning to spray NSFW on ${fmt(s2.day)}?</b> Its label says no mowing for 3–4 days beforehand as well, so hold off mowing now.</div>`);
+ return out.join("");
+}
+const JOBS={s1:"Soil soak",s2:"Weed control",s3:"Leaf feed",ace:"Grub control",s4:"Fast colour"};
+const jobItems=k=>k==="ace"?["ace"]:STEPS[k].items;
+const jobDetail=k=>`${doseTable(jobItems(k))}${jobItems(k).map(p=>`<div class="mut" style="margin-top:6px"><b>${P[p].n}:</b> ${P[p].rule}</div>`).join("")}`;
+const logBtn=(k,label)=>`<button class="wide pri" data-act="preset" data-k="${k}">${label}</button>`;
+const skipBtn=d=>`<button class="wide" data-act="skip" data-d="${d}">No weeds: skip this one</button>`;
+/* upcoming jobs for the next 12 weeks, assuming each one is done on its due date */
+function upcoming(){
+ const end=today()+84,out=[];
+ for(const k of ["s1","s2","s3","ace"]){const d=due(k);if(!d)continue;
+  const gap=k==="ace"?182:42;
+  for(let day=d.day,n=0;n===0||day<=end;day+=gap,n++)out.push({k,day,first:n===0,zones:n===0?d.zones:ZK})}
+ return out.sort((a,b)=>a.day-b.day||a.k.localeCompare(b.k));
+}
+function nextCard(j){
+ if(!j)return `<div class="card"><h3>No job scheduled</h3><div class="mut">Log Step 1 to start the dates.</div>${logBtn("s1","Log Step 1")}</div>`;
+ const items=jobItems(j.k);
+ return `<div class="card" style="border:2px solid var(--g)"><div class="row between"><div class="mut">Next job</div>${pill(j.day)}</div>
+ <h3 style="font-size:1.35rem">${JOBS[j.k]}</h3><div><b>${fmt(j.day)}</b> · ${items.map(p=>P[p].n).join(" + ")}</div>
+ ${j.k==="s2"?`<div class="mut">Only if you have weeds.</div>`:""}
+ <table>${j.zones.map(z=>{const a=S.zones[z].area;return `<tr><td>${esc(S.zones[z].name)}</td><td>${items.map(p=>`${vol(S.products[p].rate*a/100)}${items.length>1?" "+P[p].n:""}`).join("<br>")}</td><td>in ${water(a)} L</td></tr>`}).join("")}</table>
+ ${logBtn(j.k,"Log as done")}${calBtn(j.k,j.day,"Add to Google Calendar")}${j.k==="s2"?skipBtn(j.day):""}
+ <details style="margin-top:8px"><summary>Watering and mowing rules</summary>${jobDetail(j.k)}</details></div>`;
+}
+function jobRow(j){
+ return `<details class="card"><summary><b>${fmt(j.day)}</b> · ${JOBS[j.k]}${j.k==="s2"?` <span class="mut">(if weeds)</span>`:""}</summary>
+ ${jobDetail(j.k)}${calBtn(j.k,j.day,"Add to Google Calendar")}${j.first?logBtn(j.k,"Log as done"):""}${j.first&&j.k==="s2"?skipBtn(j.day):""}</details>`;
+}
+function moneyRow(){
+ const l=ZK.map(z=>lastDay("money",z)).filter(x=>x!==null);
+ return `<details class="card"><summary><b>Anytime</b> · ${JOBS.s4} (Money Shot)</summary>
+ <div class="warn">Not on days over 30 °C. Check Lawnhub's tank-mix guide before combining.</div>
+ <div class="mut">${l.length?"Last applied "+fmt(Math.max(...l)):"Not applied yet"}</div>${jobDetail("s4")}${logBtn("s4","Log as done")}
+ <label for="msd">Reminder date (DD/MM/YYYY)</label><input id="msd" inputmode="numeric" value="${fmt(today()+1)}"><button class="wide" data-act="gmoney">Add to Google Calendar</button><button class="alt" data-act="calmoney">Or download .ics file</button></details>`;
+}
+function renderHome(){
+ const [next,...later]=upcoming(),low=Object.keys(P).filter(isLow);
+ $("#v-home").innerHTML=mowInfo()
+ +(low.length?`<div class="warn"><b>Low Stock / Reorder Soon:</b> ${low.map(p=>P[p].n).join(", ")}</div>`:"")
+ +nextCard(next)
+ +`<h2>Weeks ahead</h2>`+later.map(jobRow).join("")+moneyRow()
+ +(due("ace")?"":`<details class="card"><summary><b>Not scheduled</b> · Grub control (Acelepryn)</summary><div class="mut">None logged yet. African black beetle: the label favours the high rate from mid-December.</div>${jobDetail("ace")}${logBtn("ace","Log as done")}</details>`)
+ +`<p class="mut">Later dates assume you spray on time; they move when you log.</p>`+calNote
+ +(S.skips.length?`<button class="wide" data-act="unskip">Undo skipped weed sprays</button>`:"");
+}
+
+/* ---------- Spray screen (presets + mixer) ---------- */
+let F;
+function newForm(k){
+ const items=k==="ace"?["ace"]:k&&STEPS[k]?[...STEPS[k].items]:[];
+ F={date:fmt(today()),items,zones:{front:true,back:true},over:{},aceRate:S.products.ace.rate,temp:"",note:""};
+}
+const rateOf=p=>p==="ace"?F.aceRate:S.products[p].rate;
+const formArea=()=>ZK.filter(z=>F.zones[z]).reduce((t,z)=>t+S.zones[z].area,0);
+const amount=p=>F.over[p]!=null&&F.over[p]!==""?Number(F.over[p]):r1(rateOf(p)*formArea()/100);
+function checks(){
+ const w=[],I=F.items,h=p=>I.includes(p),day=parseDate(F.date),zs=ZK.filter(z=>F.zones[z]);
+ const add=(lvl,msg)=>w.push({lvl,msg});
+ const fol=I.filter(p=>P[p].type==="foliar"),wat=I.filter(p=>P[p].type==="waterin");
+ if(fol.length&&wat.length)add("stop",`Do not tank-mix: ${fol.map(p=>P[p].n).join(", ")} must stay on the leaf, but ${wat.map(p=>P[p].n).join(", ")} must be watered in. Spray separately.`);
+ if(h("nsfw")&&I.length>1)add("stop","NSFW label: tank mixing is not recommended. Spray NSFW on its own.");
+ if(h("money")&&h("three"))add("warn","Money Shot + Threeway: check Lawnhub's tank-mix guide before combining.");
+ else if(h("money")&&I.length>1)add("warn","Check Lawnhub's tank-mix guide before combining Money Shot with anything.");
+ if(h("money")){const t=parseFloat(F.temp);
+  if(t>30)add("stop",`Forecast ${t} °C: do NOT apply Money Shot above 30 °C.`);else if(F.temp==="")add("warn","Check today's forecast: no Money Shot above 30 °C.");
+  add("warn","Money Shot permanently stains concrete and pavers. Shield edges and rinse overspray immediately.")}
+ if(h("nsfw"))add("warn","Buffalo: the label says varieties differ, so test a small patch first"+(F.zones.front?"":"")+". Keep pets and kids off until dry.");
+ if(day!==null)for(const p of I){
+  if(P[p].gap)for(const z of zs){const near=S.log.filter(e=>has(e,p)&&e.zones[z]!=null&&Math.abs(day-isoDay(e.date))<P[p].gap);
+   if(near.length){add("stop",`${P[p].n} on ${esc(S.zones[z].name)} was logged ${fmt(isoDay(near[near.length-1].date))}: inside the ${p==="ace"?"6-month":"6-week"} gap.`);break}}
+  if(p==="ace"&&formArea()>0)for(const z of zs){
+   const prior=S.log.filter(e=>e.zones[z]!=null&&Math.abs(day-isoDay(e.date))<365).reduce((t,e)=>t+e.items.filter(i=>i.p==="ace").reduce((s,i)=>s+i.rate,0),0);
+   const now=amount("ace")/formArea()*100;
+   if(now>ACE_MAX+.05){add("stop",`Acelepryn label maximum is ${ACE_MAX} mL per 100 m² per application.`);break}
+   if(prior+now>ACE_YEAR+.05){add("stop",`Acelepryn label limit is ${ACE_YEAR} mL per 100 m² per year. This would make ${r1(prior+now)} mL.`);break}}
+ }
+ for(const p of I){const st=S.products[p];if(st.left!=null&&amount(p)>st.left)add("warn",`Shed shows only ${vol(st.left)} of ${P[p].n}.`)}
+ return w;
+}
+function renderSpray(){
+ if(!F)newForm();
+ $("#v-spray").innerHTML=`<h2>One-tap presets</h2><div class="grid2">${Object.entries(STEPS).map(([k,s])=>`<button data-act="preset" data-k="${k}">${s.t.replace(" · ","<br>")}</button>`).join("")}</div>
+ <div class="card" style="margin-top:10px"><h3>Tank mixer</h3>${Object.keys(P).map(p=>`<label class="chk"><input type="checkbox" data-f="item" value="${p}" ${F.items.includes(p)?"checked":""}>${P[p].full}</label>`).join("")}</div>
+ <div class="card"><h3>Zones and date</h3>${ZK.map(z=>`<label class="chk"><input type="checkbox" data-f="zone" value="${z}" ${F.zones[z]?"checked":""}>${esc(S.zones[z].name)} (${S.zones[z].area} m², ${water(S.zones[z].area)} L)</label>`).join("")}
+ <label for="fd">Date sprayed (DD/MM/YYYY)</label><input id="fd" data-f="date" inputmode="numeric" value="${esc(F.date)}">
+ ${F.items.includes("ace")?`<label for="fa">Acelepryn rate</label><select id="fa" data-f="ace">${[...new Set([15,7.5,S.products.ace.rate])].map(v=>`<option value="${v}" ${v===F.aceRate?"selected":""}>${v} mL / 100 m²${v===15?" (high: black beetle, label max)":v===7.5?" (label low rate)":""}</option>`).join("")}</select>`:""}
+ ${F.items.includes("money")?`<label for="ft">Today's forecast maximum (°C)</label><input id="ft" data-f="temp" type="number" inputmode="decimal" value="${esc(F.temp)}">`:""}
+ <label for="fn">Note (optional)</label><input id="fn" data-f="note" maxlength="200" value="${esc(F.note)}"></div>
+ <div id="mix"></div>`;
+ renderMix();
+}
+function renderMix(){
+ const I=F.items,a=formArea();
+ if(!I.length||!a){$("#mix").innerHTML=`<div class="info">Pick at least one product and one zone.</div>`;return}
+ const mow=I.reduce((m,p)=>P[p].mow>P[m].mow?p:m,I[0]);
+ $("#mix").innerHTML=`<div class="card"><h3>Your tank: ${water(a)} L water · dial ${esc(S.dial)}</h3>
+ <table><tr><th>Product</th>${ZK.filter(z=>F.zones[z]).map(z=>`<th>${z==="front"?"Front":"Back"}</th>`).join("")}<th>Total mL used</th></tr>
+ ${I.map(p=>`<tr><td>${P[p].n}</td>${ZK.filter(z=>F.zones[z]).map(z=>`<td>${vol(rateOf(p)*S.zones[z].area/100)}</td>`).join("")}<td><input type="number" inputmode="decimal" min="0" data-f="over" data-p="${p}" value="${amount(p)}"></td></tr>`).join("")}</table>
+ <div id="chk"></div>
+ <div class="info"><b>Mowing (strictest rule):</b> ${P[mow].mow===4?"no mowing for 4 days after (and 3–4 days before)":"no mowing for 24 hours"}.</div>
+ ${I.map(p=>`<div class="mut" style="margin-top:6px"><b>${P[p].n}:</b> ${P[p].rule}</div>`).join("")}
+ <button class="wide pri" data-act="logit">Log this spray</button></div>`;
+ renderChecks();
+}
+function renderChecks(){const e=$("#chk");if(e)e.innerHTML=checks().map(c=>`<div class="${c.lvl}">${c.msg}</div>`).join("")}
+function logSpray(){
+ const day=parseDate(F.date),items=F.items,zs=ZK.filter(z=>F.zones[z]);
+ if(day===null)return alert("Enter the date as DD/MM/YYYY.");
+ if(day>today())return alert("That date is in the future. Log sprays after you've done them.");
+ if(!items.length||!zs.length)return alert("Pick a product and a zone.");
+ if(items.some(p=>!(amount(p)>0)))return alert("Each product needs an amount above 0 mL.");
+ const stops=checks().filter(c=>c.lvl==="stop");
+ if(stops.length&&!confirm("WARNING\n\n"+stops.map(c=>c.msg.replace(/&#39;/g,"'").replace(/&amp;/g,"&")).join("\n\n")+"\n\nOnly continue to record a spray you have ALREADY done. Log it anyway?"))return;
+ const zones={};zs.forEach(z=>zones[z]=S.zones[z].area);
+ const deducted={},entry={id:"e"+Date.now(),date:dayIso(day),zones,items:[],deducted,note:F.note.trim()};
+ for(const p of items){const ml=r1(amount(p)),st=S.products[p];entry.items.push({p,rate:r1(ml/formArea()*100),ml});
+  if(st.left!=null){deducted[p]=Math.min(st.left,ml);st.left=r1(st.left-deducted[p])}}
+ S.log.push(entry);save();
+ const next=[];
+ for(const k of ["s1","s2","s3"]){if(STEPS[k].items.some(p=>items.includes(p))||(items.includes("wet")&&k!=="s1")){const d=due(k);if(d)next.push([k,d.day,STEPS[k].t])}}
+ if(items.includes("ace")){const d=due("ace");if(d)next.push(["ace",d.day,"Acelepryn"])}
+ const low=items.filter(isLow);
+ newForm();render();
+ modal(`<h3>Logged for ${fmt(day)}</h3>${low.length?`<div class="warn"><b>Low Stock / Reorder Soon:</b> ${low.map(p=>P[p].n).join(", ")}</div>`:""}
+ ${next.map(([k,d,t])=>calBtn(k,d,`Add Next Spray to Google Calendar<br><small>${t} · ${fmt(d)}</small>`)).join("")}
+ ${next.length?calNote:`<p class="mut">No fixed repeat date for this product. Set a reminder from the Due screen if you want one.</p>`}`);
+}
+
+/* ---------- Shed ---------- */
+const roundNeed=p=>S.products[p].rate*totalArea()/100;
+function isLow(p){const st=S.products[p];return st.left!=null&&st.left<roundNeed(p)}
+function renderShed(){
+ $("#v-shed").innerHTML=`<h2>Shed inventory</h2><p class="mut">Enter each bottle size and what is left <b>today</b>. Logged sprays are then deducted. Low stock means less than one full ${totalArea()} m² round.</p>`
+ +Object.keys(P).map(p=>{const st=S.products[p],need=roundNeed(p);return `<div class="card"><div class="row between"><h3>${P[p].full}</h3>${st.left==null?"":isLow(p)?`<span class="pill over">Low Stock / Reorder Soon</span>`:`<span class="pill">${Math.floor(st.left/need+1e-9)} rounds</span>`}</div>
+ <div class="mut">One full round: ${vol(need)}</div>
+ <div class="grid2"><div><label>Bottle size (mL)</label><input type="number" inputmode="decimal" min="1" data-s="size" data-p="${p}" value="${st.size??""}"></div>
+ <div><label>Left now (mL)</label><input type="number" inputmode="decimal" min="0" data-s="left" data-p="${p}" value="${st.left??""}"></div></div>
+ <button class="wide" data-act="newbottle" data-p="${p}">Opened a new full bottle</button></div>`}).join("");
+}
+
+/* ---------- Log ---------- */
+function renderLog(){
+ const l=[...S.log].sort((a,b)=>b.date.localeCompare(a.date));
+ $("#v-log").innerHTML=`<h2>Spray log</h2>`+(l.length?l.map(e=>`<div class="card"><h3>${fmt(isoDay(e.date))}</h3>
+ <div class="mut">${Object.entries(e.zones).map(([z,a])=>`${esc(S.zones[z].name)} ${a} m²`).join(" · ")}</div>
+ <table>${e.items.map(i=>`<tr><td>${P[i.p].n}</td><td>${Object.entries(e.zones).map(([z,a])=>`${z==="front"?"Front":"Back"} ${vol(i.ml*a/Object.values(e.zones).reduce((t,x)=>t+x,0))}`).join(", ")}</td><td>${vol(i.ml)}</td></tr>`).join("")}</table>
+ ${e.note?`<div class="mut">${esc(e.note)}</div>`:""}<button class="wide danger" data-act="del" data-id="${e.id}">Delete entry</button></div>`).join(""):`<div class="info">No sprays logged.</div>`);
+}
+
+/* ---------- Setup ---------- */
+function renderSet(){
+ $("#v-set").innerHTML=`<h2>Backup</h2><div class="card"><div class="mut">Last backup: ${S.lastBackup?fmt(isoDay(S.lastBackup)):"never"}</div>
+ <button class="wide pri" data-act="backup">Download Backup (.json)</button>
+ <button class="wide" data-act="restore">Restore Backup</button><input type="file" id="file" accept=".json,application/json" hidden>
+ <details style="margin-top:8px"><summary>If downloads don't work</summary><button class="wide" data-act="copy">Show backup text to copy</button><label for="paste">Paste backup text</label><textarea id="paste" rows="4"></textarea><button class="wide" data-act="pasterestore">Restore from pasted text</button></details></div>
+ <h2>Lawn zones</h2>${ZK.map(z=>{const x=S.zones[z];return `<div class="card"><label>Name</label><input data-z="${z}" data-k="name" value="${esc(x.name)}"><div class="grid2"><div><label>Area (m²)</label><input type="number" inputmode="decimal" data-z="${z}" data-k="area" value="${x.area}"></div><div><label>Water</label><input disabled value="${water(x.area)} L"></div></div><label>Grass</label><input data-z="${z}" data-k="grass" value="${esc(x.grass)}"></div>`}).join("")}
+ <h2>Sprayer · Ryobi 18V 15 L</h2><div class="card grid2"><div><label>Litres per 100 m²</label><input type="number" inputmode="decimal" data-g="carrier" value="${S.carrier}"></div><div><label>Dial setting</label><input data-g="dial" value="${esc(S.dial)}"></div></div>
+ ${totalArea()*S.carrier/100>15?`<div class="warn">A full round needs more than one 15 L tank.</div>`:""}
+ <h2>Rates (mL per 100 m²)</h2><div class="card">${Object.keys(P).map(p=>`<label>${P[p].full} · ${P[p].every}</label><input type="number" inputmode="decimal" data-r="${p}" value="${S.products[p].rate}">`).join("")}
+ <div class="warn">Acelepryn is capped at 15 mL per application and checked against 28 mL per year (per 100 m²). These are the label limits for the 200 g/L liquid; 30 mL would be double the maximum.</div></div>
+ <div class="card mut">Always read the label on your own bottle; it overrides this app. Your data stays on this phone. The only thing sent out is an event's details, when you tap Add to Google Calendar.</div>`;
+}
+function backup(){
+ S.lastBackup=dayIso(today());save();
+ download(`lawn backup ${fmt(today()).replace(/\//g,"-")}.json`,JSON.stringify(S,null,1),"application/json");render();
+}
+function restore(text){
+ let n;try{n=clean(JSON.parse(text))}catch(e){return alert("Restore failed: "+e.message)}
+ if(!confirm(`Replace everything on this phone with this backup (${n.log.length} log entries)?`))return;
+ S=n;loadError="";save();newForm();render();alert("Backup restored.");
+}
+
+/* ---------- wiring ---------- */
+const $=s=>document.querySelector(s);
+let tab="home";
+function show(t){tab=t;for(const v of ["home","spray","shed","log","set"])$("#v-"+v).hidden=v!==t;document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render();scrollTo(0,0)}
+let shownDay=today();
+function render(){
+ shownDay=today();
+ const m=+dayIso(today()).slice(5,7),season=m===12?"Early summer":m<=2?"Summer":m<=5?"Autumn":m<=8?"Winter":"Spring";
+ $("#sub").textContent=`${fmt(today())} · ${season}`;
+ let b="";
+ if(!storageOK)b+=`<div class="stop"><b>Nothing is being saved.</b> This browser is blocking local storage. Open the file in Chrome, or download a backup before closing.</div>`;
+ else if(location.protocol==="content:")b+=`<div class="warn">Opened through a file link: Android may not keep your data. Log something, fully close Chrome, reopen and check it's still there. Back up after each spray.</div>`;
+ if(loadError)b+=`<div class="stop">${loadError}</div>`;
+ $("#banner").innerHTML=b;
+ ({home:renderHome,spray:renderSpray,shed:renderShed,log:renderLog,set:renderSet})[tab]();
+}
+document.addEventListener("click",e=>{
+ const el=e.target.closest("button");if(!el)return;
+ if(el.dataset.tab)return show(el.dataset.tab);
+ const a=el.dataset.act,k=el.dataset.k;
+ if(a==="close")$("#dlg").close();
+ else if(a==="preset"){newForm(k);show("spray");$("#mix").scrollIntoView()}
+ else if(a==="cal")addCal(k,+el.dataset.d);
+ else if(a==="gcal")googleCal(k,+el.dataset.d);
+ else if(a==="calmoney"||a==="gmoney"){const d=parseDate($("#msd").value);if(d===null||d<today())return alert("Enter today or a future date as DD/MM/YYYY.");(a==="gmoney"?googleCal:addCal)("s4",d)}
+ else if(a==="skip"){if(confirm("Skip the weed spray due "+fmt(+el.dataset.d)+"?")){S.skips.push(dayIso(+el.dataset.d));save();render()}}
+ else if(a==="unskip"){S.skips=[];save();render()}
+ else if(a==="logit")logSpray();
+ else if(a==="newbottle"){const st=S.products[el.dataset.p];if(!st.size)return alert("Enter the bottle size first.");st.left=st.size;save();render()}
+ else if(a==="del"){if(!confirm("Delete this entry? Any mL deducted goes back to the shed."))return;
+  const x=S.log.find(y=>y.id===el.dataset.id);for(const p in x.deducted){const st=S.products[p];if(st.left!=null)st.left=r1(st.left+x.deducted[p])}
+  S.log=S.log.filter(y=>y!==x);save();render()}
+ else if(a==="backup")backup();
+ else if(a==="restore")$("#file").click();
+ else if(a==="copy")modal(`<h3>Copy this and keep it somewhere safe</h3><textarea rows="10" readonly onfocus="this.select()">${esc(JSON.stringify(S))}</textarea>`);
+ else if(a==="pasterestore")restore($("#paste").value);
+});
+document.addEventListener("input",e=>{
+ const t=e.target,f=t.dataset.f;
+ if(f==="date"){F.date=t.value;renderChecks()}
+ else if(f==="temp"){F.temp=t.value;renderChecks()}
+ else if(f==="note")F.note=t.value;
+ else if(f==="over"){F.over[t.dataset.p]=t.value;renderChecks()}
+});
+document.addEventListener("change",e=>{
+ const t=e.target,d=t.dataset;
+ if(t.id==="file"){const f=t.files[0];if(f)f.text().then(restore);t.value="";return}
+ if(d.f==="item"){F.items=Object.keys(P).filter(p=>p===t.value?t.checked:F.items.includes(p));F.over={};renderSpray()}
+ else if(d.f==="zone"){F.zones[t.value]=t.checked;F.over={};renderMix()}
+ else if(d.f==="ace"){F.aceRate=+t.value;delete F.over.ace;renderMix()}
+ else if(d.s){const st=S.products[d.p],v=t.value===""?null:num(t.value,st[d.s],0);st[d.s]=v;if(d.s==="size"&&st.left==null)st.left=v;save();render()}
+ else if(d.z){const x=S.zones[d.z];x[d.k]=d.k==="area"?num(t.value,x.area,1,10000):(t.value.trim()||x[d.k]);save();newForm();render()}
+ else if(d.g){if(d.g==="carrier")S.carrier=num(t.value,S.carrier,.5,50);else S.dial=t.value.slice(0,10);save();render()}
+ else if(d.r){const v=num(t.value,S.products[d.r].rate,.1,5000);if(d.r==="ace"&&v>ACE_MAX)alert("Acelepryn label maximum is 15 mL per 100 m². Set to 15.");S.products[d.r].rate=d.r==="ace"?Math.min(v,ACE_MAX):v;save();newForm();render()}
+});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&today()!==shownDay){F=null;render()}});
+render();
+</script>
+</body>
+</html>
